@@ -2,6 +2,8 @@ package com.rickclephas.kmp.nativecoroutines.compiler.runners
 
 import com.rickclephas.kmp.nativecoroutines.compiler.services.KmpNativeCoroutinesCompilerPluginConfigurator
 import com.rickclephas.kmp.nativecoroutines.compiler.services.KmpNativeCoroutinesNativeRuntimeClasspathProvider
+import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.konan.config.konanLibraries
 import org.jetbrains.kotlin.platform.konan.NativePlatforms
 import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
@@ -51,4 +53,13 @@ abstract class AbstractBaseDiagnosticsTest<R : ResultingArtifact.FrontendOutput<
 // Using NativeFirstStageEnvironmentConfigurator causes issues with the incompatible.kt tests
 private class BaseNativeEnvironmentConfigurator(
     testServices: TestServices
-): NativeEnvironmentConfigurator(testServices, null)
+): NativeEnvironmentConfigurator(testServices, null) {
+
+    private val provider = KmpNativeCoroutinesNativeRuntimeClasspathProvider(testServices)
+
+    override fun configureCompilerConfiguration(configuration: CompilerConfiguration, module: TestModule) {
+        super.configureCompilerConfiguration(configuration, module)
+        // TODO: Remove workaround for KT-91845 and use FirCliNativeFacade instead
+        configuration.konanLibraries = provider.runtimeClassPaths(module).map { it.absolutePath }
+    }
+}
