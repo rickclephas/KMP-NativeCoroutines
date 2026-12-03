@@ -2,12 +2,13 @@ package com.rickclephas.kmp.nativecoroutines.compiler.runners
 
 import com.rickclephas.kmp.nativecoroutines.compiler.services.KmpNativeCoroutinesCompilerPluginConfigurator
 import com.rickclephas.kmp.nativecoroutines.compiler.services.KmpNativeCoroutinesNativeRuntimeClasspathProvider
+import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.konan.config.konanLibraries
 import org.jetbrains.kotlin.platform.konan.NativePlatforms
 import org.jetbrains.kotlin.test.Constructor
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
 import org.jetbrains.kotlin.test.directives.NativeEnvironmentConfigurationDirectives.WITH_PLATFORM_LIBS
-import org.jetbrains.kotlin.test.frontend.classic.handlers.OldNewInferenceMetaInfoProcessor
 import org.jetbrains.kotlin.test.initIdeaConfiguration
 import org.jetbrains.kotlin.test.model.*
 import org.jetbrains.kotlin.test.runners.AbstractKotlinCompilerTest
@@ -42,7 +43,6 @@ abstract class AbstractBaseDiagnosticsTest<R : ResultingArtifact.FrontendOutput<
         }
         enableMetaInfoHandler()
         useConfigurators(::CommonEnvironmentConfigurator, ::BaseNativeEnvironmentConfigurator)
-        useMetaInfoProcessors(::OldNewInferenceMetaInfoProcessor)
         facadeStep(frontend)
         handlersSetup()
         useConfigurators(::KmpNativeCoroutinesCompilerPluginConfigurator)
@@ -53,4 +53,13 @@ abstract class AbstractBaseDiagnosticsTest<R : ResultingArtifact.FrontendOutput<
 // Using NativeFirstStageEnvironmentConfigurator causes issues with the incompatible.kt tests
 private class BaseNativeEnvironmentConfigurator(
     testServices: TestServices
-): NativeEnvironmentConfigurator(testServices, null)
+): NativeEnvironmentConfigurator(testServices, null) {
+
+    private val provider = KmpNativeCoroutinesNativeRuntimeClasspathProvider(testServices)
+
+    override fun configureCompilerConfiguration(configuration: CompilerConfiguration, module: TestModule) {
+        super.configureCompilerConfiguration(configuration, module)
+        // TODO: Remove workaround for KT-91845 and use FirCliNativeFacade instead
+        configuration.konanLibraries = provider.runtimeClassPaths(module).map { it.absolutePath }
+    }
+}
